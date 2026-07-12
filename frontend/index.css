@@ -1,0 +1,432 @@
+/* ============================================================
+   Design tokens
+   Paleta pensada como "oficina de código à noite": fundo escuro
+   e neutro, âmbar como cor de ação/sucesso (referência a terminal
+   de sucesso), coral apagado só para falhas — nunca para decoração.
+   ============================================================ */
+:root {
+  --bg: #14181d;
+  --panel: #1b2027;
+  --panel-raised: #212730;
+  --border: #2a313b;
+  --text: #e8eaed;
+  --text-muted: #8b93a1;
+  --text-faint: #5b6472;
+
+  --accent: #e8a33d;
+  --accent-strong: #f2b559;
+  --accent-dim: rgba(232, 163, 61, 0.12);
+
+  --ok: #6fbf7f;
+  --ok-dim: rgba(111, 191, 127, 0.12);
+  --fail: #e0685a;
+  --fail-dim: rgba(224, 104, 90, 0.12);
+
+  --font-mono: "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+  --font-sans: "Inter", -apple-system, "Segoe UI", sans-serif;
+
+  --radius: 6px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+button {
+  font-family: inherit;
+}
+
+::selection {
+  background: var(--accent-dim);
+}
+
+/* Foco visível para navegação por teclado */
+button:focus-visible,
+a:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* ============================================================
+   Layout raiz: sidebar de problemas + área de trabalho
+   ============================================================ */
+.app-shell {
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  height: 100vh;
+}
+
+@media (max-width: 860px) {
+  .app-shell {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+    height: auto;
+    min-height: 100vh;
+  }
+}
+
+.app-brand {
+  padding: 20px 18px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.app-brand__title {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--text);
+  margin: 0;
+}
+
+.app-brand__subtitle {
+  font-size: 12px;
+  color: var(--text-faint);
+  margin: 4px 0 0;
+}
+
+/* ============================================================
+   Sidebar: lista de problemas
+   ============================================================ */
+.sidebar {
+  background: var(--panel);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+.problem-list {
+  list-style: none;
+  margin: 0;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.problem-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 10px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  color: var(--text-muted);
+  text-align: left;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.problem-item:hover {
+  background: var(--panel-raised);
+  color: var(--text);
+}
+
+.problem-item[aria-current="true"] {
+  background: var(--accent-dim);
+  border-color: rgba(232, 163, 61, 0.35);
+  color: var(--text);
+}
+
+.problem-item__status {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--text-faint);
+}
+
+.problem-item__status[data-state="solved"] {
+  background: var(--ok);
+}
+
+.problem-item__title {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.difficulty-tag {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 2px 6px;
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+
+.difficulty-tag[data-level="facil"] {
+  color: var(--ok);
+  background: var(--ok-dim);
+}
+
+.difficulty-tag[data-level="medio"] {
+  color: var(--accent);
+  background: var(--accent-dim);
+}
+
+.difficulty-tag[data-level="dificil"] {
+  color: var(--fail);
+  background: var(--fail-dim);
+}
+
+/* ============================================================
+   Área de trabalho: enunciado (esquerda) + editor (direita)
+   ============================================================ */
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(280px, 420px) 1fr;
+  overflow: hidden;
+}
+
+@media (max-width: 860px) {
+  .workspace {
+    grid-template-columns: 1fr;
+  }
+}
+
+.statement {
+  padding: 28px 32px;
+  overflow-y: auto;
+  border-right: 1px solid var(--border);
+}
+
+.statement__eyebrow {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-faint);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin: 0 0 8px;
+}
+
+.statement__title {
+  font-size: 22px;
+  font-weight: 700;
+  margin: 0 0 16px;
+}
+
+.statement__body {
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--text-muted);
+  white-space: pre-wrap;
+}
+
+.examples {
+  margin-top: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.examples__heading {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-faint);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin: 0 0 4px;
+}
+
+.example-card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}
+
+.example-card__row {
+  display: flex;
+  gap: 8px;
+  padding: 3px 0;
+}
+
+.example-card__label {
+  color: var(--text-faint);
+  min-width: 62px;
+}
+
+.example-card__value {
+  color: var(--text);
+}
+
+/* ============================================================
+   Editor + execução
+   ============================================================ */
+.editor-column {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.editor-pane {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+
+.editor-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+}
+
+.editor-toolbar__label {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-faint);
+}
+
+.run-button {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #14181d;
+  background: var(--accent);
+  border: none;
+  border-radius: var(--radius);
+  padding: 8px 16px;
+  cursor: pointer;
+  transition: background 120ms ease;
+}
+
+.run-button:hover:not(:disabled) {
+  background: var(--accent-strong);
+}
+
+.run-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.editor-container {
+  flex: 1;
+  min-height: 240px;
+}
+
+/* ============================================================
+   Painel de resultados — a "linha de status" de terminal
+   ============================================================ */
+.results-panel {
+  border-top: 1px solid var(--border);
+  background: var(--panel);
+  max-height: 46%;
+  overflow-y: auto;
+}
+
+.results-summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  border-bottom: 1px solid var(--border);
+}
+
+.results-summary__dots {
+  display: flex;
+  gap: 5px;
+}
+
+.result-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--fail);
+}
+
+.result-dot[data-passed="true"] {
+  background: var(--ok);
+}
+
+.results-summary__text[data-passed="true"] {
+  color: var(--ok);
+}
+
+.results-summary__text[data-passed="false"] {
+  color: var(--fail);
+}
+
+.result-case {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.result-case:last-child {
+  border-bottom: none;
+}
+
+.result-case__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+
+.result-case__row {
+  display: flex;
+  gap: 8px;
+  padding: 2px 0;
+  color: var(--text-muted);
+}
+
+.result-case__row strong {
+  color: var(--text-faint);
+  font-weight: 500;
+  min-width: 84px;
+}
+
+.result-case__row[data-diff="true"] {
+  color: var(--fail);
+}
+
+.empty-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  text-align: center;
+  padding: 40px;
+}
