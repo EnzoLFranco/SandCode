@@ -1,0 +1,48 @@
+"""
+Modelos de dados (tabelas do banco) da plataforma.
+
+Problem       -> um exercício (enunciado, dificuldade)
+TestCase      -> um caso de teste de um problema (entrada + saída esperada)
+Submission    -> um histórico de tentativa de resolução de um problema
+"""
+
+from datetime import datetime
+from typing import Optional
+
+from sqlmodel import Field, Relationship, SQLModel
+
+
+class Problem(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    slug: str = Field(unique=True, index=True)  # ex: "soma-de-dois-numeros"
+    title: str
+    description: str
+    difficulty: str  # "facil" | "medio" | "dificil"
+
+    test_cases: list["TestCase"] = Relationship(back_populates="problem")
+    submissions: list["Submission"] = Relationship(back_populates="problem")
+
+
+class TestCase(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    problem_id: int = Field(foreign_key="problem.id")
+    stdin: str = ""
+    expected_output: str
+    # Casos "públicos" aparecem no enunciado como exemplo pro usuário.
+    # Casos "ocultos" só são usados na validação, pra evitar que a
+    # pessoa apenas hardcode a resposta de um exemplo específico.
+    is_public: bool = False
+
+    problem: Optional[Problem] = Relationship(back_populates="test_cases")
+
+
+class Submission(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    problem_id: int = Field(foreign_key="problem.id")
+    code: str
+    passed_count: int
+    total_count: int
+    all_passed: bool
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+
+    problem: Optional[Problem] = Relationship(back_populates="submissions")
