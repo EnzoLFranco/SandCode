@@ -3,6 +3,60 @@
 MVP de uma plataforma estilo LeetCode, rodando 100% local, para praticar
 lógica de programação em Python.
 
+## Fase 5 (atual)
+
+Agora o código dos usuários roda dentro de um **container Docker efêmero**,
+em vez de direto na sua máquina. Cada submissão sobe um container novo,
+roda, e é destruído (`--rm`) — nada persiste entre execuções.
+
+Restrições aplicadas a cada execução:
+
+| Restrição | Efeito |
+|---|---|
+| `--network none` | sem acesso à internet nem à rede local |
+| `--memory 128m` | derruba o processo se passar de 128MB de RAM |
+| `--cpus 0.5` | limita a metade de um núcleo de CPU |
+| `--pids-limit 64` | impede fork bomb (processo criando processos) |
+| `--read-only` + `--tmpfs /tmp` | filesystem travado, só um `/tmp` pequeno e temporário |
+| `--user 1000:1000` | roda sem privilégios, nunca como root |
+| `--cap-drop ALL` | remove capacidades do Linux que permitiriam escalar privilégios |
+| `timeout -s KILL 5` | mata o processo Python se passar de 5s |
+
+### Configurando (só precisa fazer uma vez)
+
+```bash
+cd backend
+docker build -t plataforma-exercicios-sandbox ./sandbox
+```
+
+Isso cria a imagem `plataforma-exercicios-sandbox` — enxuta, só com
+Python puro, sem nenhuma biblioteca extra instalada.
+
+### Rodando
+
+O resto do fluxo não muda:
+
+```bash
+pip install -r requirements.txt
+python seed.py            # se ainda não tiver rodado antes
+uvicorn main:app --reload
+```
+
+Confira se está tudo pronto com:
+
+```bash
+curl http://127.0.0.1:8000/health
+```
+
+Resposta esperada: `{"status": "ok", "sandbox": "pronto"}`. Se aparecer
+`"status": "degraded"`, a mensagem explica o que falta (Docker não
+instalado, ou imagem ainda não buildada).
+
+**Observação**: no Docker Desktop (Mac/Windows) certifique-se de que o
+Docker está rodando antes de subir o backend. No Linux, seu usuário
+precisa estar no grupo `docker` pra rodar `docker run` sem `sudo`
+(`sudo usermod -aG docker $USER`, depois relogar).
+
 ## Fase 4 (atual)
 
 Frontend em React + Vite, com o editor Monaco (o mesmo do VS Code).
@@ -102,6 +156,13 @@ Docs interativas (Swagger) em `http://127.0.0.1:8000/docs`.
 - [x] Fase 2: endpoint `/submit` com validação por casos de teste.
 - [x] Fase 3: banco de dados com `problems`, `test_cases`, `submissions`.
 - [x] Fase 4: frontend em React + Monaco Editor.
-- [ ] Fase 5: melhorar isolamento de execução (hoje é só `subprocess`
-      com timeout — suficiente para uso pessoal, mas não é um sandbox
-      seguro de verdade).
+- [x] Fase 5: execução isolada em container Docker (sem rede, com
+      limites de memória/CPU/processos, filesystem somente-leitura e
+      usuário sem privilégios).
+
+## Ideias pra continuar depois
+
+- Autenticação simples (multi-usuário)
+- Editor com mais de uma linguagem (hoje só roda Python)
+- Estatísticas de submissões (tempo médio, taxa de acerto por problema)
+- Importar problemas do [exercism/problem-specifications](https://github.com/exercism/problem-specifications)
