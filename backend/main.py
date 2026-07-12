@@ -6,9 +6,13 @@ Fase 2: endpoint /submit que roda o código contra uma lista de casos de
         teste (input + output esperado) e retorna pass/fail por caso.
 Fase 3: banco de dados (SQLite) com problemas, casos de teste e
         histórico de submissões. Endpoints /problems/*.
+Fase 5: execução roda dentro de um container Docker efêmero, isolado
+        (sem rede, memória/CPU/processos limitados, filesystem
+        somente-leitura, usuário sem privilégios).
 
-Rodar localmente (primeira vez, popula o banco):
+Rodar localmente (primeira vez):
     pip install -r requirements.txt
+    docker build -t plataforma-exercicios-sandbox ./sandbox
     python seed.py
     uvicorn main:app --reload
 
@@ -36,6 +40,7 @@ Testar /problems (listar e resolver problemas do banco):
 """
 
 import os
+import shutil
 import subprocess
 import tempfile
 
@@ -44,8 +49,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from sqlmodel import Session, select
 
-from backend.database import create_db_and_tables, get_session
-from backend.models import Problem, Submission
+from database import create_db_and_tables, get_session
+from models import Problem, Submission
 
 app = FastAPI(title="Plataforma de Exercícios - API")
 
@@ -68,6 +73,15 @@ def on_startup() -> None:
 # Tempo máximo (em segundos) que um código pode rodar antes de ser
 # interrompido. Evita que um loop infinito trave o servidor.
 TIMEOUT_SECONDS = 5
+
+# --- Configuração do sandbox Docker -----------------------------------
+SANDBOX_IMAGE = "plataforma-exercicios-sandbox"
+SANDBOX_MEMORY = "128m"       # RAM máxima por execução
+SANDBOX_CPUS = "0.5"          # metade de um núcleo
+SANDBOX_PIDS_LIMIT = "64"     # evita fork bombs
+# Margem extra além do TIMEOUT_SECONDS pro comando `docker run` em si
+# (subir/derrubar o container tem um custo fixo de tempo).
+DOCKER_OVERHEAD_SECONDS = 10
 
 
 class ExecuteRequest(BaseModel):
@@ -135,50 +149,119 @@ class ProblemSubmitRequest(BaseModel):
 
 def _run_python(code: str, stdin: str) -> dict:
     """
-    Executa um código Python em um processo separado e devolve um dict
-    com stdout, stderr, exit_code e timed_out.
+    Executa um código Python dentro de um container Docker efêmero e
+    devolve um dict com stdout, stderr, exit_code e timed_out.
 
-    Importante: isso NÃO é um sandbox seguro de verdade (o código roda
-    com as mesmas permissões do usuário que executa a API). Serve bem
-    pra uso pessoal e local. Se um dia você quiser abrir isso pra outras
-    pessoas usarem, é obrigatório isolar melhor (ex: Docker, gVisor,
-    ou uma VM descartável por execução).
+    Restrições aplicadas ao container:
+      --network none        -> sem acesso à rede (nem à internet, nem à
+                                própria API)
+      --memory / --cpus      -> limite de RAM e CPU por execução
+      --pids-limit            -> evita fork bomb (processo criando
+                                processos infinitamente)
+      --read-only + --tmpfs   -> filesystem raiz travado; só um /tmp
+                                pequeno e temporário pode ser escrito
+      --user 1000:1000        -> roda como usuário sem privilégios,
+                                nunca como root
+      --cap-drop ALL           -> remove capacidades do Linux que
+                                permitiriam escalar privilégios
+      timeout -s KILL ...       -> mata o processo Python se ele passar
+                                do tempo limite, mesmo dentro do container
     """
-    with tempfile.NamedTemporaryFile(
-        mode="w", suffix=".py", delete=False, encoding="utf-8"
-    ) as f:
-        f.write(code)
-        script_path = f.name
-
-    try:
-        result = subprocess.run(
-            ["python3", script_path],
-            input=stdin,
-            capture_output=True,
-            text=True,
-            timeout=TIMEOUT_SECONDS,
-        )
-        return {
-            "stdout": result.stdout,
-            "stderr": result.stderr,
-            "exit_code": result.returncode,
-            "timed_out": False,
-        }
-    except subprocess.TimeoutExpired:
+    if shutil.which("docker") is None:
         return {
             "stdout": "",
-            "stderr": f"Tempo limite de {TIMEOUT_SECONDS}s excedido.",
+            "stderr": (
+                "Docker não encontrado nesta máquina. Instale o Docker "
+                "e rode `docker build -t plataforma-exercicios-sandbox "
+                "./sandbox` antes de usar a plataforma."
+            ),
             "exit_code": -1,
-            "timed_out": True,
+            "timed_out": False,
         }
-    finally:
-        os.unlink(script_path)
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        script_path = os.path.join(tmpdir, "solucao.py")
+        with open(script_path, "w", encoding="utf-8") as f:
+            f.write(code)
+        os.chmod(script_path, 0o444)  # somente leitura, nem o próprio dono escreve
+
+        docker_cmd = [
+            "docker", "run", "--rm",
+            "--network", "none",
+            "--memory", SANDBOX_MEMORY,
+            "--memory-swap", SANDBOX_MEMORY,  # =memory -> desativa swap
+            "--cpus", SANDBOX_CPUS,
+            "--pids-limit", SANDBOX_PIDS_LIMIT,
+            "--read-only",
+            "--tmpfs", "/tmp:rw,size=16m",
+            "--security-opt", "no-new-privileges",
+            "--cap-drop", "ALL",
+            "--user", "1000:1000",
+            "-v", f"{script_path}:/sandbox/solucao.py:ro",
+            "--workdir", "/sandbox",
+            SANDBOX_IMAGE,
+            "timeout", "-s", "KILL", str(TIMEOUT_SECONDS),
+            "python3", "solucao.py",
+        ]
+
+        try:
+            result = subprocess.run(
+                docker_cmd,
+                input=stdin,
+                capture_output=True,
+                text=True,
+                timeout=TIMEOUT_SECONDS + DOCKER_OVERHEAD_SECONDS,
+            )
+        except subprocess.TimeoutExpired:
+            # Isso só deveria acontecer se o próprio `docker run` travar
+            # (ex: daemon sobrecarregado) — o `timeout` de dentro do
+            # container já devia ter matado o processo antes disso.
+            return {
+                "stdout": "",
+                "stderr": f"Tempo limite de {TIMEOUT_SECONDS}s excedido.",
+                "exit_code": -1,
+                "timed_out": True,
+            }
+
+        # O comando `timeout` do coreutils retorna 137 (128 + SIGKILL)
+        # quando precisa matar o processo por estourar o tempo.
+        timed_out = result.returncode == 137
+        return {
+            "stdout": result.stdout,
+            "stderr": (
+                f"Tempo limite de {TIMEOUT_SECONDS}s excedido."
+                if timed_out
+                else result.stderr
+            ),
+            "exit_code": result.returncode,
+            "timed_out": timed_out,
+        }
 
 
 @app.get("/health")
 def health() -> dict:
-    """Endpoint simples pra confirmar que a API está de pé."""
-    return {"status": "ok"}
+    """
+    Confirma que a API está de pé e que o ambiente de execução (Docker +
+    imagem sandbox) está pronto pra rodar código.
+    """
+    if shutil.which("docker") is None:
+        return {"status": "degraded", "sandbox": "docker não instalado/não está no PATH"}
+
+    check = subprocess.run(
+        ["docker", "image", "inspect", SANDBOX_IMAGE],
+        capture_output=True,
+        text=True,
+    )
+    if check.returncode != 0:
+        return {
+            "status": "degraded",
+            "sandbox": (
+                f"imagem '{SANDBOX_IMAGE}' não encontrada — rode "
+                "`docker build -t plataforma-exercicios-sandbox ./sandbox`"
+            ),
+        }
+
+    return {"status": "ok", "sandbox": "pronto"}
 
 
 @app.post("/execute", response_model=ExecuteResponse)
