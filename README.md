@@ -1,168 +1,155 @@
-# Plataforma de exercícios (local)
+# LeetClone
 
-MVP de uma plataforma estilo LeetCode, rodando 100% local, para praticar
-lógica de programação em Python.
+Plataforma local de prática de algoritmos e lógica de programação
+inspirada no LeetCode, com editor integrado e execução segura de código
+em containers Docker efêmeros.
 
-## Fase 5 (atual)
+![Python](https://img.shields.io/badge/Python-3.11+-3776AB?style=flat&logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat&logo=fastapi&logoColor=white)
+![React](https://img.shields.io/badge/React-Vite-61DAFB?style=flat&logo=react&logoColor=black)
+![Docker](https://img.shields.io/badge/Docker-Sandbox-2496ED?style=flat&logo=docker&logoColor=white)
 
-Agora o código dos usuários roda dentro de um **container Docker efêmero**,
-em vez de direto na sua máquina. Cada submissão sobe um container novo,
-roda, e é destruído (`--rm`) — nada persiste entre execuções.
+## Visão Geral e Arquitetura
 
-Restrições aplicadas a cada execução:
+O projeto permite resolver problemas de programação em Python
+diretamente pelo navegador, validando o código contra casos de teste
+públicos e ocultos sem comprometer a máquina hospedeira.
 
-| Restrição | Efeito |
-|---|---|
-| `--network none` | sem acesso à internet nem à rede local |
-| `--memory 128m` | derruba o processo se passar de 128MB de RAM |
-| `--cpus 0.5` | limita a metade de um núcleo de CPU |
-| `--pids-limit 64` | impede fork bomb (processo criando processos) |
-| `--read-only` + `--tmpfs /tmp` | filesystem travado, só um `/tmp` pequeno e temporário |
-| `--user 1000:1000` | roda sem privilégios, nunca como root |
-| `--cap-drop ALL` | remove capacidades do Linux que permitiriam escalar privilégios |
-| `timeout -s KILL 5` | mata o processo Python se passar de 5s |
-
-### Configurando (só precisa fazer uma vez)
-
-```bash
-cd backend
-docker build -t plataforma-exercicios-sandbox ./sandbox
+``` mermaid
+flowchart LR
+    A[Frontend\nReact + Monaco Editor] -->|POST /problems/slug/submit| B[Backend\nFastAPI + SQLModel]
+    B <--> C[(SQLite\nProblems / TestCases / Submissions)]
+    B -->|docker run --rm| D[Sandbox Efêmero\nContainer Isolado]
 ```
 
-Isso cria a imagem `plataforma-exercicios-sandbox` — enxuta, só com
-Python puro, sem nenhuma biblioteca extra instalada.
+## Principais Funcionalidades
 
-### Rodando
+-   **Editor estilo IDE:** Interface em três painéis (lista de
+    problemas, enunciado/exemplos e editor Monaco com indicador de
+    problemas resolvidos).
+-   **Validação com casos ocultos:** Separação entre exemplos públicos
+    (`is_public=True`) e casos de avaliação interna (`is_public=False`)
+    para evitar respostas hardcoded.
+-   **Execução isolada (Sandbox):** Cada submissão sobe um container
+    Docker descartável (`--rm`) que é destruído imediatamente após a
+    execução.
 
-O resto do fluxo não muda:
+## Segurança da Sandbox
 
-```bash
+Para executar código não confiável com segurança, cada container aplica restrições estritas de recursos e privilégios:
+
+| Restrição | Configuração | Objetivo |
+|---|---|---|
+| Rede | `--network none` | Bloqueia acesso à internet e à rede local |
+| Memória | `--memory 128m` | Encerra o processo se ultrapassar 128 MB de RAM |
+| CPU | `--cpus 0.5` | Limita o uso a 50% de um núcleo |
+| Processos | `--pids-limit 64` | Previne ataques de fork bomb |
+| Filesystem | `--read-only` + `--tmpfs /tmp` | Sistema de arquivos imutável com `/tmp` volátil |
+| Privilégios | `--user 1000:1000` + `--cap-drop ALL` | Execução sem root e sem Linux capabilities |
+| Tempo | `timeout -s KILL 5` | Interrompe loops infinitos após 5 segundos |
+
+## Pré-requisitos
+
+-   Python 3.10+
+-   Node.js 18+ e npm
+-   Docker instalado e em execução
+
+**Nota para usuários Linux:** Certifique-se de que seu usuário pertence
+ao grupo `docker` para executar containers sem `sudo`:
+
+``` bash
+sudo usermod -aG docker $USER
+```
+
+## Como Rodar Localmente
+
+### 1. Clonar o repositório
+
+``` bash
+git clone https://github.com/EnzoLFranco/leetclone.git
+cd leetclone
+```
+
+### 2. Configurar o Backend e a Sandbox
+
+``` bash
+cd backend
+
+# Build da imagem isolada do executor (necessário apenas na primeira vez)
+docker build -t plataforma-exercicios-sandbox ./sandbox
+
+# Ambiente virtual e dependências
+python3 -m venv venv
+source venv/bin/activate        # Windows: venv\Scripts\activate
 pip install -r requirements.txt
-python seed.py            # se ainda não tiver rodado antes
+
+# Popular o banco SQLite com os problemas iniciais
+python seed.py
+
+# Iniciar a API
 uvicorn main:app --reload
 ```
 
-Confira se está tudo pronto com:
+Verifique se o ambiente e o Docker estão prontos:
 
-```bash
+``` bash
 curl http://127.0.0.1:8000/health
+
+# Resposta esperada: {"status": "ok", "sandbox": "pronto"}
 ```
 
-Resposta esperada: `{"status": "ok", "sandbox": "pronto"}`. Se aparecer
-`"status": "degraded"`, a mensagem explica o que falta (Docker não
-instalado, ou imagem ainda não buildada).
+### 3. Configurar o Frontend
 
-**Observação**: no Docker Desktop (Mac/Windows) certifique-se de que o
-Docker está rodando antes de subir o backend. No Linux, seu usuário
-precisa estar no grupo `docker` pra rodar `docker run` sem `sudo`
-(`sudo usermod -aG docker $USER`, depois relogar).
+Em um novo terminal:
 
-## Fase 4 (atual)
-
-Frontend em React + Vite, com o editor Monaco (o mesmo do VS Code).
-
-Layout: lista de problemas à esquerda, enunciado + exemplos no centro,
-editor de código e resultado dos testes à direita. Cada problema resolvido
-fica marcado com um ponto verde na lista.
-
-### Como rodar
-
-Com o **backend já rodando** (veja Fase 3 abaixo), em outro terminal:
-
-```bash
+``` bash
 cd frontend
 npm install
 npm run dev
 ```
 
-Abra `http://localhost:5173`. O frontend já está configurado para
-conversar com a API em `http://127.0.0.1:8000` (arquivo `src/api.js`,
-caso você mude a porta do backend).
+Acesse http://localhost:5173 no navegador.
 
-## Fase 3
+## Endpoints da API
 
-Banco de dados SQLite (via SQLModel) com três tabelas:
+A documentação interativa (Swagger UI) fica disponível em
+http://127.0.0.1:8000/docs.
 
-- **`Problem`** — enunciado, dificuldade, slug
-- **`TestCase`** — casos de teste de cada problema (`is_public=True` aparece
-  como exemplo no enunciado; `is_public=False` só é usado na validação,
-  pra evitar que a pessoa apenas decore a resposta de um exemplo)
-- **`Submission`** — histórico de cada tentativa de resolução
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | `/health` | Verifica status da API e disponibilidade da imagem Docker |
+| GET | `/problems` | Lista todos os problemas cadastrados |
+| GET | `/problems/{slug}` | Retorna enunciado e casos de teste públicos |
+| POST | `/problems/{slug}/submit` | Avalia o código contra todos os casos de teste e salva a submissão |
+| POST | `/submit` | Executa código contra casos de teste enviados no payload (sem banco) |
+| POST | `/execute` | Executa um snippet Python isolado e retorna stdout/stderr |
 
-### Primeira vez rodando
+### Exemplo de Submissão via cURL
 
-```bash
-cd backend
-python3 -m venv venv
-source venv/bin/activate        # no Windows: venv\Scripts\activate
-pip install -r requirements.txt
-python seed.py                  # popula o banco com 3 problemas iniciais
-uvicorn main:app --reload
-```
-
-### Endpoints novos
-
-```bash
-# lista todos os problemas
-curl http://127.0.0.1:8000/problems
-
-# enunciado + exemplos públicos de um problema
-curl http://127.0.0.1:8000/problems/soma-de-dois-numeros
-
-# resolve um problema (roda contra TODOS os casos, públicos e ocultos)
+``` bash
 curl -X POST http://127.0.0.1:8000/problems/soma-de-dois-numeros/submit \
   -H "Content-Type: application/json" \
   -d '{"code": "a, b = map(int, input().split()); print(a + b)"}'
 ```
 
-Problemas já cadastrados no seed: `soma-de-dois-numeros`, `palindromo`,
-`fibonacci`. Pra adicionar mais, edite a lista `problems_data` em
-`seed.py` e rode de novo (ele não duplica se já houver dados).
+## Adicionando Novos Problemas
 
-## Fase 2
+O banco inicial (`seed.py`) inclui `soma-de-dois-numeros`, `palindromo`
+e `fibonacci`. Para adicionar novos desafios, edite a lista
+`problems_data` em `backend/seed.py` e execute `python seed.py`
+novamente (o script é idempotente e não duplica registros existentes).
 
-Endpoint `/submit`: roda o código contra uma lista de casos de teste
-passados direto no request (sem usar o banco) — útil pra testar rápido
-sem precisar cadastrar um problema.
+## Roadmap
 
-```bash
-curl -X POST http://127.0.0.1:8000/submit \
-  -H "Content-Type: application/json" \
-  -d '{
-        "code": "a, b = map(int, input().split()); print(a + b)",
-        "test_cases": [
-          {"stdin": "2 3", "expected_output": "5"}
-        ]
-      }'
-```
-
-## Fase 1
-
-Endpoint `/execute`: recebe um código Python, executa em um processo
-isolado com timeout, e devolve o resultado — sem validar nada.
-
-```bash
-curl -X POST http://127.0.0.1:8000/execute \
-  -H "Content-Type: application/json" \
-  -d '{"code": "print(1 + 1)"}'
-```
-
-A API sobe em `http://127.0.0.1:8000`.
-Docs interativas (Swagger) em `http://127.0.0.1:8000/docs`.
-
-## Próximos passos (roadmap)
-
-- [x] Fase 1: endpoint `/execute` com isolamento básico e timeout.
-- [x] Fase 2: endpoint `/submit` com validação por casos de teste.
-- [x] Fase 3: banco de dados com `problems`, `test_cases`, `submissions`.
-- [x] Fase 4: frontend em React + Monaco Editor.
-- [x] Fase 5: execução isolada em container Docker (sem rede, com
-      limites de memória/CPU/processos, filesystem somente-leitura e
-      usuário sem privilégios).
-
-## Ideias pra continuar depois
-
-- Autenticação simples (multi-usuário)
-- Editor com mais de uma linguagem (hoje só roda Python)
-- Estatísticas de submissões (tempo médio, taxa de acerto por problema)
-- Importar problemas do [exercism/problem-specifications](https://github.com/exercism/problem-specifications)
+-   [x] Execução isolada básica com timeout (`/execute`)
+-   [x] Validação contra múltiplos casos de teste (`/submit`)
+-   [x] Persistência com SQLite e SQLModel (`Problem`, `TestCase`,
+    `Submission`)
+-   [x] Interface web em React + Monaco Editor
+-   [x] Isolamento de execução em containers Docker efêmeros
+-   [ ] Métricas de execução (tempo de resposta e consumo de memória por
+    submissão)
+-   [ ] Suporte a múltiplas linguagens (Java, JavaScript/Node, C++)
+-   [ ] Autenticação de usuários e ranking/histórico individual
+-   [ ] Importação automatizada de desafios (ex.:
+    exercism/problem-specifications)
