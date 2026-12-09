@@ -1,4 +1,4 @@
-# LeetClone
+# SandCode
 
 Plataforma local de prática de algoritmos e lógica de programação
 inspirada no LeetCode, com editor integrado e execução segura de código
