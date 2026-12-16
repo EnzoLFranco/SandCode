@@ -1,0 +1,10 @@
+# Dependências de desenvolvimento (testes) do backend — ver
+# specs/001-metricas-execucao/research.md (R9).
+#
+# Justificativa: a constituição exige testes automatizados (Princípio V:
+# contratos de API explícitos e testados) e não havia infraestrutura de testes
+# no repositório. Nenhuma dependência é adicionada ao runtime (Princípio III).
+# Licenças permissivas: pytest (MIT), httpx (BSD-3-Clause, exigido pelo
+# TestClient do FastAPI/Starlette).
+pytest==8.3.4
+httpx==0.27.2
