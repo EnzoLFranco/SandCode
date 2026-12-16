@@ -1,0 +1,6 @@
+.opencode/
+.specify/
+specs/
+node_modules/
+__pycache__/
+.venv/
