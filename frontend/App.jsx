@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { getProblem, listProblems, submitProblem } from "./api.js";
-import CodeEditor from "./components/CodeEditor.jsx";
-import ProblemList from "./components/ProblemList.jsx";
-import ProblemStatement from "./components/ProblemStatement.jsx";
-import ResultsPanel from "./components/ResultsPanel.jsx";
+import CodeEditor from "./CodeEditor.jsx";
+import ProblemList from "./ProblemList.jsx";
+import ProblemStatement from "./ProblemStatement.jsx";
+import ResultsPanel from "./ResultsPanel.jsx";
 
 const STARTER_CODE = "# escreva sua solução aqui\n";
 
