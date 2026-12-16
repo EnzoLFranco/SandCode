@@ -4,3 +4,6 @@ specs/
 node_modules/
 __pycache__/
 .venv/
+
+# Banco SQLite local
+backend/plataforma.db

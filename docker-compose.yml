@@ -14,10 +14,17 @@ services:
       - "8000:8000"
     volumes:
       - ./backend:/app
+      # O SQLite não pode viver no bind mount: o virtiofs do Docker Desktop
+      # (Windows/macOS) troca o inode do arquivo após a primeira transação,
+      # fazendo o SQLite falhar com "attempt to write a readonly database"
+      # (SQLITE_READONLY_DBMOVED). O named volume usa ext4 nativo da VM.
+      - backend-data:/app/data
       - sandbox-workspace:/sandbox-workspace
       - /var/run/docker.sock:/var/run/docker.sock
     environment:
       SANDBOX_SHARED_VOLUME: sandcode-sandbox-workspace
+      # Caminho absoluto: não depende do diretório de trabalho do processo.
+      DATABASE_URL: sqlite:////app/data/plataforma.db
     depends_on:
       sandbox-image:
         condition: service_completed_successfully
@@ -40,5 +47,6 @@ services:
       CHOKIDAR_USEPOLLING: "true"
 
 volumes:
+  backend-data:
   sandbox-workspace:
     name: sandcode-sandbox-workspace

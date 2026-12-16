@@ -2,9 +2,14 @@
 
 from __future__ import annotations
 
+import os
+
 from sqlmodel import Session, SQLModel, create_engine
 
-DATABASE_URL = "sqlite:///./plataforma.db"
+# Em Docker (docker-compose.yml) o banco precisa ficar no named volume
+# /app/data: bind mounts via virtiofs quebram o SQLite (o inode do arquivo
+# muda após a primeira transação -> SQLITE_READONLY_DBMOVED).
+DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./plataforma.db")
 
 # check_same_thread=False é necessário porque o FastAPI pode acessar
 # a mesma conexão a partir de threads diferentes.

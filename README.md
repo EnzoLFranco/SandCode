@@ -73,9 +73,12 @@ docker compose up --build
 
 O Compose inicia o backend e o frontend, cria a imagem usada pela sandbox,
 cadastra os problemas iniciais (se o banco estiver vazio) e mantém o banco
-SQLite em `backend/plataforma.db`. Acesse
+SQLite no volume nomeado `backend-data`, montado em `/app/data` dentro do
+container — fora do bind mount `./backend:/app`. Isso evita o erro
+`SQLITE_READONLY_DBMOVED` causado pelo virtiofs do Docker Desktop. Acesse
 http://localhost:5173; a API fica disponível em http://localhost:8000/docs.
-Para encerrar, use `Ctrl+C` ou execute `docker compose down`.
+Para encerrar, use `Ctrl+C` ou execute `docker compose down`. O banco
+persiste entre execuções; `docker compose down -v` apaga o volume e o banco.
 
 O backend usa o socket do Docker do host para iniciar os containers isolados de
 execução. Como o acesso ao socket equivale a permissões administrativas sobre o
@@ -107,6 +110,9 @@ python seed.py
 # Iniciar a API
 uvicorn main:app --reload
 ```
+
+Fora do Compose, o banco fica em `backend/plataforma.db`. No Docker, o
+`DATABASE_URL` aponta para o volume nomeado `backend-data` (`/app/data`).
 
 Verifique se o ambiente e o Docker estão prontos:
 
