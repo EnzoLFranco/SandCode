@@ -71,6 +71,8 @@ def execute_code(req: ExecuteRequest) -> ExecuteResponse:
         stderr=result.stderr,
         exit_code=result.exit_code,
         timed_out=result.timed_out,
+        time_ms=result.time_ms,
+        memory_mb=result.memory_mb,
     )
 
 
@@ -82,12 +84,19 @@ def submit_code(req: SubmitRequest) -> SubmitResponse:
     (.strip()), que é o padrão usado por plataformas como o LeetCode.
     """
     results: list[TestCaseResult] = []
+    executions: list[runner.ExecutionResult] = []
 
     for case in req.test_cases:
         run = runner.run_python(req.code, case.stdin)
+        executions.append(run)
         actual = run.stdout.strip()
         expected = case.expected_output.strip()
-        passed = (not run.timed_out) and run.exit_code == 0 and actual == expected
+        passed = (
+            run.status == "completed"
+            and not run.timed_out
+            and run.exit_code == 0
+            and actual == expected
+        )
 
         results.append(
             TestCaseResult(
@@ -100,12 +109,15 @@ def submit_code(req: SubmitRequest) -> SubmitResponse:
             )
         )
 
+    time_ms, memory_mb, status = _aggregate_metrics(executions)
     passed_count = sum(1 for r in results if r.passed)
     return SubmitResponse(
         all_passed=passed_count == len(results),
         passed_count=passed_count,
         total_count=len(results),
-        status="completed",
+        status=status,
+        time_ms=time_ms,
+        memory_mb=memory_mb,
         results=results,
     )
 
