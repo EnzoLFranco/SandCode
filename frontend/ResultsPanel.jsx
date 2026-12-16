@@ -1,3 +1,19 @@
+const EMPTY_METRIC = "—";
+
+function formatTime(timeMs) {
+  if (typeof timeMs !== "number" || !Number.isFinite(timeMs)) {
+    return EMPTY_METRIC;
+  }
+  return `${timeMs} ms`;
+}
+
+function formatMemory(memoryMb) {
+  if (typeof memoryMb !== "number" || !Number.isFinite(memoryMb)) {
+    return EMPTY_METRIC;
+  }
+  return `${memoryMb.toFixed(1)} MB`;
+}
+
 export default function ResultsPanel({ result, error }) {
   if (error) {
     return (
@@ -15,11 +31,13 @@ export default function ResultsPanel({ result, error }) {
     return null;
   }
 
+  const caseResults = Array.isArray(result.results) ? result.results : [];
+
   return (
     <div className="results-panel">
       <div className="results-summary">
         <span className="results-summary__dots">
-          {result.results.map((r, i) => (
+          {caseResults.map((r, i) => (
             <span
               key={i}
               className="result-dot"
@@ -34,9 +52,31 @@ export default function ResultsPanel({ result, error }) {
         >
           {result.passed_count}/{result.total_count} casos passaram
         </span>
+        <span
+          className="results-metrics"
+          aria-label="Métricas de execução"
+        >
+          <span className="results-metric">
+            <span className="results-metric__label">tempo</span>
+            <span className="results-metric__value">
+              {formatTime(result.time_ms)}
+            </span>
+          </span>
+          <span className="results-metric">
+            <span className="results-metric__label">memória</span>
+            <span className="results-metric__value">
+              {formatMemory(result.memory_mb)}
+            </span>
+          </span>
+          {result.status && (
+            <span className="results-status" data-status={result.status}>
+              {`status: ${result.status}`}
+            </span>
+          )}
+        </span>
       </div>
 
-      {result.results.map((r, i) => (
+      {caseResults.map((r, i) => (
         <div className="result-case" key={i}>
           <div className="result-case__head">
             <span>{r.passed ? "✓" : "✗"}</span>
