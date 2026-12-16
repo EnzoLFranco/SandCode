@@ -79,7 +79,7 @@ def _execute_user_code(source: str, filename: str) -> tuple[int, int]:
         elif isinstance(code, int):
             exit_code = code
         else:
-            print(code, file=sys.stderr)
+            sys.stderr.write(f"{code}\n")
             exit_code = 1
     except SyntaxError:
         traceback.print_exc()
