@@ -5,8 +5,8 @@ Rodar:
     python seed.py
 """
 
-from backend.database import create_db_and_tables, engine
-from backend.models import Problem, TestCase
+from database import create_db_and_tables, engine
+from models import Problem, TestCase
 from sqlmodel import Session, select
 
 
