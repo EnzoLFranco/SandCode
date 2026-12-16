@@ -271,6 +271,24 @@ def test_hidden_timeout_data_never_exposed(client, db_session, runner_mock):
     assert body["total_count"] == 2
 
 
+def test_hidden_data_never_exposed_on_invalid_payload(
+    client, db_session, runner_mock
+):
+    _create_problem(
+        db_session,
+        slug="com-ocultos",
+        public_cases=PUBLIC_CASES,
+        hidden_cases=HIDDEN_CASES,
+    )
+
+    response = client.post("/problems/com-ocultos/submit", json={})
+
+    assert response.status_code == 422
+    _assert_no_secrets(response.text)
+    assert runner_mock.calls == []
+    assert db_session.exec(select(func.count()).select_from(Submission)).one() == 0
+
+
 def test_hidden_data_never_exposed_on_infrastructure_error(
     client, db_session, runner_mock
 ):

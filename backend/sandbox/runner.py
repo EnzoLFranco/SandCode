@@ -10,12 +10,16 @@ memory_mb.
 from __future__ import annotations
 
 import json
+import logging
 import math
 import os
 import shutil
 import subprocess
 import tempfile
+import time
 from dataclasses import dataclass
+
+logger = logging.getLogger(__name__)
 
 TIMEOUT_SECONDS = 5
 DOCKER_OVERHEAD_SECONDS = 10
@@ -144,6 +148,7 @@ def _build_docker_command(script_path: str) -> list[str]:
     return [
         "docker",
         "run",
+        "-i",
         "--rm",
         "--network",
         "none",
@@ -185,6 +190,7 @@ def run_python(code: str, stdin: str = "") -> ExecutionResult:
     o Docker não está disponível ou o container não consegue iniciar.
     """
     if shutil.which("docker") is None:
+        logger.warning("sandbox indisponível: docker não encontrado")
         raise SandboxUnavailableError()
 
     temp_dir = SANDBOX_SHARED_VOLUME_PATH if SANDBOX_SHARED_VOLUME else None
@@ -195,6 +201,7 @@ def run_python(code: str, stdin: str = "") -> ExecutionResult:
         os.chmod(script_path, 0o444)
 
         docker_cmd = _build_docker_command(script_path)
+        started_at = time.monotonic()
         try:
             completed = subprocess.run(
                 docker_cmd,
@@ -205,21 +212,57 @@ def run_python(code: str, stdin: str = "") -> ExecutionResult:
             )
         except subprocess.TimeoutExpired:
             # Timeout do próprio `docker run` (ex.: daemon travado).
+            logger.warning(
+                "execução no sandbox excedeu o tempo limite do docker run"
+            )
             return _timeout_result(exit_code=-1)
-        except OSError:
+        except OSError as exc:
+            logger.error(
+                "sandbox indisponível: falha ao iniciar processo (%s)",
+                type(exc).__name__,
+            )
             raise SandboxUnavailableError() from None
+        elapsed_seconds = time.monotonic() - started_at
 
     if completed.returncode == 125:
         # Código de erro do `docker run` (daemon/imagem/container não iniciou).
+        logger.error(
+            "sandbox indisponível: falha ao iniciar container (returncode=125)"
+        )
         raise SandboxUnavailableError()
 
-    if completed.returncode in (124, 137):
-        return _timeout_result(exit_code=137)
+    # 124 é o código do `timeout` ao expirar o limite. 137 (SIGKILL) pode ser
+    # timeout ou OOM kill; só é timeout se o tempo decorrido alcançou o limite
+    # de 5s (research.md R4).
+    timed_out = completed.returncode == 124 or (
+        completed.returncode == 137 and elapsed_seconds >= TIMEOUT_SECONDS
+    )
+    if timed_out:
+        result = _timeout_result(exit_code=137)
+        logger.warning(
+            "execução no sandbox encerrada por timeout: "
+            "status=%s time_ms=%s memory_mb=%s",
+            result.status,
+            result.time_ms,
+            result.memory_mb,
+        )
+        return result
 
     result = _parse_envelope(completed.stdout or "")
     if result is not None:
+        logger.info(
+            "execução no sandbox concluída: status=%s time_ms=%s memory_mb=%s",
+            result.status,
+            result.time_ms,
+            result.memory_mb,
+        )
         return result
 
+    logger.warning(
+        "execução no sandbox sem envelope de métricas: "
+        "returncode=%s status=error",
+        completed.returncode,
+    )
     return _error_result(exit_code=completed.returncode)
 
 
