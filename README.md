@@ -63,6 +63,24 @@ sudo usermod -aG docker $USER
 
 ## Como Rodar Localmente
 
+### Com Docker Compose
+
+Com o Docker Desktop aberto, execute na raiz do projeto:
+
+``` bash
+docker compose up --build
+```
+
+O Compose inicia o backend e o frontend, cria a imagem usada pela sandbox,
+cadastra os problemas iniciais (se o banco estiver vazio) e mantém o banco
+SQLite em `backend/plataforma.db`. Acesse
+http://localhost:5173; a API fica disponível em http://localhost:8000/docs.
+Para encerrar, use `Ctrl+C` ou execute `docker compose down`.
+
+O backend usa o socket do Docker do host para iniciar os containers isolados de
+execução. Como o acesso ao socket equivale a permissões administrativas sobre o
+Docker, use esta configuração apenas em um ambiente de desenvolvimento confiável.
+
 ### 1. Clonar o repositório
 
 ``` bash

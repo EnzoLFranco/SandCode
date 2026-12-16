@@ -20,6 +20,8 @@ from dataclasses import dataclass
 TIMEOUT_SECONDS = 5
 DOCKER_OVERHEAD_SECONDS = 10
 SANDBOX_IMAGE = "plataforma-exercicios-sandbox"
+SANDBOX_SHARED_VOLUME = os.getenv("SANDBOX_SHARED_VOLUME")
+SANDBOX_SHARED_VOLUME_PATH = "/sandbox-workspace"
 SANDBOX_MEMORY = "128m"
 SANDBOX_CPUS = "0.5"
 SANDBOX_PIDS_LIMIT = "64"
@@ -131,6 +133,14 @@ def _parse_envelope(raw_stdout: str) -> ExecutionResult | None:
 
 def _build_docker_command(script_path: str) -> list[str]:
     """Monta o comando `docker run` preservando todas as restrições atuais."""
+    if SANDBOX_SHARED_VOLUME:
+        script_mount = [
+            "-v",
+            f"{SANDBOX_SHARED_VOLUME}:{SANDBOX_SHARED_VOLUME_PATH}:ro",
+        ]
+    else:
+        script_mount = ["-v", f"{script_path}:{SOLUTION_PATH}:ro"]
+
     return [
         "docker",
         "run",
@@ -154,8 +164,7 @@ def _build_docker_command(script_path: str) -> list[str]:
         "ALL",
         "--user",
         "1000:1000",
-        "-v",
-        f"{script_path}:{SOLUTION_PATH}:ro",
+        *script_mount,
         "--workdir",
         "/sandbox",
         SANDBOX_IMAGE,
@@ -178,7 +187,8 @@ def run_python(code: str, stdin: str = "") -> ExecutionResult:
     if shutil.which("docker") is None:
         raise SandboxUnavailableError()
 
-    with tempfile.TemporaryDirectory() as tmpdir:
+    temp_dir = SANDBOX_SHARED_VOLUME_PATH if SANDBOX_SHARED_VOLUME else None
+    with tempfile.TemporaryDirectory(dir=temp_dir) as tmpdir:
         script_path = os.path.join(tmpdir, "solucao.py")
         with open(script_path, "w", encoding="utf-8") as script_file:
             script_file.write(code)
