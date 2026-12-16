@@ -15,12 +15,42 @@ from schemas import (
     ProblemExample,
     ProblemSubmitRequest,
     ProblemSummary,
+    SubmissionStatus,
     SubmitRequest,
     SubmitResponse,
     TestCaseResult,
 )
 
 router = APIRouter()
+
+
+def _aggregate_metrics(
+    executions: list[runner.ExecutionResult],
+) -> tuple[int | None, float | None, SubmissionStatus]:
+    """Agrega métricas de todas as execuções (data-model.md).
+
+    `time_ms` é a soma dos tempos não nulos (timeout já contribui com 5000);
+    `memory_mb` é o maior pico não nulo; o status segue a precedência
+    timeout > error > completed.
+    """
+    time_values = [run.time_ms for run in executions if run.time_ms is not None]
+    total_time = sum(time_values) if time_values else None
+
+    memory_values = [
+        run.memory_mb for run in executions if run.memory_mb is not None
+    ]
+    peak_memory = None
+    if memory_values:
+        peak_memory = round(min(128.0, max(0.0, max(memory_values))), 1)
+
+    if any(run.status == "timeout" for run in executions):
+        status: SubmissionStatus = "timeout"
+    elif any(run.status == "error" for run in executions):
+        status = "error"
+    else:
+        status = "completed"
+
+    return total_time, peak_memory, status
 
 
 @router.get("/health")
@@ -114,49 +144,70 @@ def submit_problem(
 ) -> SubmitResponse:
     """
     Roda o código contra TODOS os casos de teste do problema (públicos e
-    ocultos), salva o resultado no histórico de submissões, e retorna
-    o resultado por caso.
+    ocultos), agrega as métricas, salva o resultado no histórico de
+    submissões e retorna apenas os casos públicos (Princípio II).
     """
     problem = session.exec(select(Problem).where(Problem.slug == slug)).first()
     if not problem:
         raise HTTPException(status_code=404, detail="Problema não encontrado")
 
-    results: list[TestCaseResult] = []
+    all_results: list[TestCaseResult] = []
+    public_results: list[TestCaseResult] = []
+    executions: list[runner.ExecutionResult] = []
+
     for case in problem.test_cases:
         run = runner.run_python(req.code, case.stdin)
+        executions.append(run)
         actual = run.stdout.strip()
         expected = case.expected_output.strip()
-        passed = (not run.timed_out) and run.exit_code == 0 and actual == expected
-
-        results.append(
-            TestCaseResult(
-                stdin=case.stdin,
-                expected_output=case.expected_output,
-                actual_output=run.stdout,
-                passed=passed,
-                stderr=run.stderr,
-                timed_out=run.timed_out,
-            )
+        passed = (
+            run.status == "completed"
+            and not run.timed_out
+            and run.exit_code == 0
+            and actual == expected
         )
 
-    passed_count = sum(1 for r in results if r.passed)
-    all_passed = passed_count == len(results)
+        case_result = TestCaseResult(
+            stdin=case.stdin,
+            expected_output=case.expected_output,
+            actual_output=run.stdout,
+            passed=passed,
+            stderr=run.stderr,
+            timed_out=run.timed_out,
+        )
+        all_results.append(case_result)
+        if case.is_public:
+            public_results.append(case_result)
 
-    # Salva o histórico da tentativa
+    time_ms, memory_mb, status = _aggregate_metrics(executions)
+
+    # A persistência reflete a avaliação completa (públicos + ocultos).
+    full_passed_count = sum(1 for result in all_results if result.passed)
+    full_total_count = len(all_results)
+    all_passed = full_passed_count == full_total_count
+
+    # A resposta expõe apenas os casos públicos; ocultos não são contados.
+    public_passed_count = sum(1 for result in public_results if result.passed)
+
     submission = Submission(
         problem_id=problem.id,
         code=req.code,
-        passed_count=passed_count,
-        total_count=len(results),
+        passed_count=full_passed_count,
+        total_count=full_total_count,
         all_passed=all_passed,
+        time_ms=time_ms,
+        memory_mb=memory_mb,
+        status=status,
     )
     session.add(submission)
     session.commit()
 
     return SubmitResponse(
         all_passed=all_passed,
-        passed_count=passed_count,
-        total_count=len(results),
-        status="completed",
-        results=results,
+        passed_count=public_passed_count,
+        total_count=len(public_results),
+        status=status,
+        time_ms=time_ms,
+        memory_mb=memory_mb,
+        results=public_results,
     )
