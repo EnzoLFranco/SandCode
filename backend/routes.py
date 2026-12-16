@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlmodel import Session, select
 
@@ -22,6 +24,7 @@ from schemas import (
 )
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 
 def _aggregate_metrics(
@@ -66,6 +69,13 @@ def health() -> dict:
 def execute_code(req: ExecuteRequest) -> ExecuteResponse:
     """Roda um código livre e devolve stdout/stderr/exit code, sem validar nada."""
     result = runner.run_python(req.code, req.stdin)
+    logger.info(
+        "execute concluído: status=%s timed_out=%s time_ms=%s memory_mb=%s",
+        result.status,
+        result.timed_out,
+        result.time_ms,
+        result.memory_mb,
+    )
     return ExecuteResponse(
         stdout=result.stdout,
         stderr=result.stderr,
@@ -111,6 +121,15 @@ def submit_code(req: SubmitRequest) -> SubmitResponse:
 
     time_ms, memory_mb, status = _aggregate_metrics(executions)
     passed_count = sum(1 for r in results if r.passed)
+    logger.info(
+        "submit concluído: casos=%d status=%s time_ms=%s memory_mb=%s "
+        "passed_count=%d",
+        len(results),
+        status,
+        time_ms,
+        memory_mb,
+        passed_count,
+    )
     return SubmitResponse(
         all_passed=passed_count == len(results),
         passed_count=passed_count,
@@ -213,6 +232,16 @@ def submit_problem(
     )
     session.add(submission)
     session.commit()
+    logger.info(
+        "submissão de problema concluída: slug=%s status=%s time_ms=%s "
+        "memory_mb=%s public_passed=%d public_total=%d",
+        slug,
+        status,
+        time_ms,
+        memory_mb,
+        public_passed_count,
+        len(public_results),
+    )
 
     return SubmitResponse(
         all_passed=all_passed,
