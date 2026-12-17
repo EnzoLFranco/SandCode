@@ -27,6 +27,9 @@ def test_docker_command_uses_shared_volume_for_script(monkeypatch) -> None:
         "/sandbox-workspace/tmpabc/solucao.py:/sandbox/solucao.py:ro"
         not in command
     )
+    # O wrapper deve ler o arquivo pelo caminho do volume compartilhado —
+    # /sandbox/solucao.py não existe quando se usa o volume.
+    assert command[-1] == "/sandbox-workspace/tmpabc/solucao.py"
 
 
 def test_docker_command_mounts_local_script_without_shared_volume(monkeypatch) -> None:

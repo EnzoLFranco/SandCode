@@ -138,11 +138,16 @@ def _parse_envelope(raw_stdout: str) -> ExecutionResult | None:
 def _build_docker_command(script_path: str) -> list[str]:
     """Monta o comando `docker run` preservando todas as restrições atuais."""
     if SANDBOX_SHARED_VOLUME:
+        # O volume é montado em /sandbox-workspace tanto no backend quanto no
+        # sandbox, então o caminho gravado pelo backend já é o caminho visto
+        # pelo wrapper dentro do container.
+        solution_path_in_container = script_path
         script_mount = [
             "-v",
             f"{SANDBOX_SHARED_VOLUME}:{SANDBOX_SHARED_VOLUME_PATH}:ro",
         ]
     else:
+        solution_path_in_container = SOLUTION_PATH
         script_mount = ["-v", f"{script_path}:{SOLUTION_PATH}:ro"]
 
     return [
@@ -179,7 +184,7 @@ def _build_docker_command(script_path: str) -> list[str]:
         str(TIMEOUT_SECONDS),
         "python3",
         WRAPPER_PATH,
-        SOLUTION_PATH,
+        solution_path_in_container,
     ]
 
 
@@ -195,6 +200,9 @@ def run_python(code: str, stdin: str = "") -> ExecutionResult:
 
     temp_dir = SANDBOX_SHARED_VOLUME_PATH if SANDBOX_SHARED_VOLUME else None
     with tempfile.TemporaryDirectory(dir=temp_dir) as tmpdir:
+        # TemporaryDirectory cria o diretório com modo 0700. No modo com volume
+        # compartilhado ele é lido pelo sandbox, que roda como UID 1000.
+        os.chmod(tmpdir, 0o755)
         script_path = os.path.join(tmpdir, "solucao.py")
         with open(script_path, "w", encoding="utf-8") as script_file:
             script_file.write(code)
