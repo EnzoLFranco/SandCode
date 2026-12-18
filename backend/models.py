@@ -44,5 +44,10 @@ class Submission(SQLModel, table=True):
     total_count: int
     all_passed: bool
     created_at: datetime = Field(default_factory=datetime.utcnow)
+    # Métricas de execução (novas; nulas para registros legados e falhas sem
+    # envelope). Ver data-model.md (Submission.time_ms, memory_mb, status).
+    time_ms: int | None = Field(default=None)
+    memory_mb: float | None = Field(default=None)
+    status: str | None = Field(default=None)
 
     problem: Optional[Problem] = Relationship(back_populates="submissions")

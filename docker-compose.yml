@@ -1,28 +1,52 @@
-# Sobe só o frontend em container. O backend continua rodando local
-# (ele já usa Docker por baixo dos panos pra sandbox de execução — ver
-# Fase 5 do README — então é mais simples manter ele fora de container).
-#
-# Uso:
-#   docker compose up
-#
-# Frontend fica em http://localhost:5173
-# (o backend precisa estar rodando separadamente, veja o README)
-
 services:
+  sandbox-image:
+    image: docker:27-cli
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./backend/sandbox:/sandbox:ro
+    command: ["docker", "build", "--tag", "plataforma-exercicios-sandbox", "/sandbox"]
+    restart: "no"
+
+  backend:
+    build:
+      context: ./backend
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend:/app
+      # O SQLite não pode viver no bind mount: o virtiofs do Docker Desktop
+      # (Windows/macOS) troca o inode do arquivo após a primeira transação,
+      # fazendo o SQLite falhar com "attempt to write a readonly database"
+      # (SQLITE_READONLY_DBMOVED). O named volume usa ext4 nativo da VM.
+      - backend-data:/app/data
+      - sandbox-workspace:/sandbox-workspace
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      SANDBOX_SHARED_VOLUME: sandcode-sandbox-workspace
+      # Caminho absoluto: não depende do diretório de trabalho do processo.
+      DATABASE_URL: sqlite:////app/data/plataforma.db
+    depends_on:
+      sandbox-image:
+        condition: service_completed_successfully
+    command:
+      [
+        "sh",
+        "-c",
+        "python seed.py && exec uvicorn main:app --host 0.0.0.0 --reload",
+      ]
+
   frontend:
     build:
       context: ./frontend
     ports:
       - "5173:5173"
     volumes:
-      # Monta o código local dentro do container, pra hot-reload
-      # funcionar sem precisar rebuildar a imagem a cada mudança.
       - ./frontend:/app
-      # Exceção: mantém o node_modules instalado DENTRO do container,
-      # sem ele ser sobrescrito pelo volume acima (senão perderia as
-      # dependências instaladas no build).
       - /app/node_modules
     environment:
-      # Em alguns ambientes Windows/Docker Desktop, o watch de arquivos
-      # via volume montado não dispara sozinho — polling resolve isso.
-      - CHOKIDAR_USEPOLLING=true
+      CHOKIDAR_USEPOLLING: "true"
+
+volumes:
+  backend-data:
+  sandbox-workspace:
+    name: sandcode-sandbox-workspace

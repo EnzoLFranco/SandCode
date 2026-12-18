@@ -10,4 +10,8 @@ export default defineConfig({
     // isso, o mapeamento de porta do Docker não alcança o servidor.
     host: true,
   },
+  test: {
+    environment: "jsdom",
+    globals: true,
+  },
 });
