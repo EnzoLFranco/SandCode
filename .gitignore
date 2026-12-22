@@ -3,7 +3,18 @@
 specs/
 node_modules/
 __pycache__/
+*.pyc
 .venv/
+venv/
+dist/
+*.egg-info/
+.env*
+.DS_Store
+Thumbs.db
+*.tmp
+*.swp
+.vscode/
+.idea/
 
 # Banco SQLite local
 backend/plataforma.db
