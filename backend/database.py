@@ -122,7 +122,8 @@ def _configure_wal(engine) -> None:
 
 
 def create_db_and_tables() -> None:
-    configure_sqlite_engine(engine)
+    if engine not in _BUSY_TIMEOUT_LISTENERS:
+        configure_sqlite_engine(engine)
     SQLModel.metadata.create_all(engine)
     _migrate_submission_columns(engine)
     _migrate_importer_schema(engine)
