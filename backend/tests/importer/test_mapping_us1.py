@@ -33,14 +33,16 @@ def test_title_difficulty_and_verbatim_description(slug: str, title: str) -> Non
     assert mapped.slug == slug
     assert mapped.title == title
     assert mapped.difficulty == "medio"
-    assert mapped.description == expected_description
-    assert "## Entrada e Saída (SandCode)" not in mapped.description
+    # US3: bloco de I/O precede o description.md verbatim.
+    assert mapped.description.startswith("## Entrada e Saída (SandCode)\n")
+    assert mapped.description.endswith("\n\n---\n\n" + expected_description)
 
 
-def test_description_empty_when_file_absent() -> None:
+def test_description_block_only_when_file_absent() -> None:
     mapped = _map("missing-description")
 
-    assert mapped.description == ""
+    assert mapped.description.startswith("## Entrada e Saída (SandCode)\n")
+    assert "---" not in mapped.description
     assert len(mapped.cases) == 2
 
 

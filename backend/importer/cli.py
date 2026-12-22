@@ -137,6 +137,8 @@ def main(argv: list[str] | None = None) -> int:
         excluded = 0
         try:
             files = source.read_exercise(slug)
+            if files.description is None:
+                logger.warning("description.md ausente: slug=%s", slug)
             parsed = parse_canonical_data(slug, files.canonical_data)
             excluded = parsed.excluded_expected_errors
             if public_count(len(parsed.cases)) == 0:

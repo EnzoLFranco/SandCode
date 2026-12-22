@@ -50,7 +50,8 @@ def test_import_leap_creates_problem_and_canonical_cases(db_engine, caplog) -> N
         expected_description = (
             FIXTURES / "leap" / "description.md"
         ).read_text(encoding="utf-8")
-        assert problem.description == expected_description
+        assert problem.description.startswith("## Entrada e Saída (SandCode)\n")
+        assert problem.description.endswith("\n\n---\n\n" + expected_description)
         problem_id = problem.id
 
     cases = _cases(db_engine, problem_id)
