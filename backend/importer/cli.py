@@ -16,7 +16,7 @@ from importer.fetch import (
     LocalSource,
     SourceUnavailableError,
 )
-from importer.mapping import map_exercise
+from importer.mapping import map_exercise, public_count
 from importer.persist import PersistOutcome, persist_exercise
 
 logger = logging.getLogger(__name__)
@@ -139,7 +139,14 @@ def main(argv: list[str] | None = None) -> int:
             files = source.read_exercise(slug)
             parsed = parse_canonical_data(slug, files.canonical_data)
             excluded = parsed.excluded_expected_errors
-            outcome = persist_exercise(map_exercise(parsed, files.description or ""))
+            if public_count(len(parsed.cases)) == 0:
+                outcome = PersistOutcome(
+                    "skipped", 0, 0, 0, "menos de 2 casos importáveis"
+                )
+            else:
+                outcome = persist_exercise(
+                    map_exercise(parsed, files.description or "")
+                )
         except ExerciseNotFoundError:
             outcome = PersistOutcome("failed", 0, 0, 0, "sem canonical-data.json")
         except SourceUnavailableError:

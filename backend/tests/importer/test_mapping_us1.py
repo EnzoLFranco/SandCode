@@ -56,7 +56,7 @@ def test_mapped_cases_use_canonical_json_and_source_fields() -> None:
         first.context_description
         == "year not divisible by 4 is not a leap year"
     )
-    assert first.is_public is False  # placeholder até a US2
+    assert [case.is_public for case in leap.cases] == [True] * 3 + [False] * 6
 
     two_fer = _map("two-fer")
     assert two_fer.cases[0].stdin == '{"name":null}'

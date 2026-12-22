@@ -31,8 +31,16 @@ def humanize_slug(slug: str) -> str:
     return slug.replace("-", " ").title()
 
 
+def public_count(total: int) -> int:
+    """Quantidade de casos públicos para T folhas; 0 sinaliza skip (T < 2)."""
+    if total < 2:
+        return 0
+    return min(3, max(1, (total + 1) // 2))
+
+
 def map_exercise(parsed: ParsedExercise, description_md: str = "") -> MappedExercise:
     """Mapeia um exercício parseado para a representação pronta para persistência."""
+    public = public_count(len(parsed.cases))
     return MappedExercise(
         slug=parsed.slug,
         title=humanize_slug(parsed.slug),
@@ -43,9 +51,9 @@ def map_exercise(parsed: ParsedExercise, description_md: str = "") -> MappedExer
                 source_uuid=case.uuid,
                 stdin=canonical_json(case.input),
                 expected_output=canonical_json(case.expected),
-                is_public=False,  # placeholder até a regra de visibilidade da US2
+                is_public=index < public,
                 context_description=case.context_description,
             )
-            for case in parsed.cases
+            for index, case in enumerate(parsed.cases)
         ],
     )

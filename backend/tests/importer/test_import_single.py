@@ -62,7 +62,7 @@ def test_import_leap_creates_problem_and_canonical_cases(db_engine, caplog) -> N
     ]
     assert all(c.source_uuid for c in cases)
     assert all(c.context_description for c in cases)
-    assert all(c.is_public is False for c in cases)  # placeholder até a US2
+    assert [c.is_public for c in cases] == [True] * 3 + [False] * 6
     assert "slug=leap resultado=imported" in caplog.text
     assert "casos_criados=9" in caplog.text
     assert "importação concluída:" in caplog.text
