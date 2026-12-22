@@ -7,7 +7,7 @@ import logging
 import sys
 from pathlib import Path
 
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import OperationalError, SQLAlchemyError
 
 import database
 from importer.canonical import CanonicalDataError, parse_canonical_data
@@ -18,7 +18,7 @@ from importer.fetch import (
     SourceUnavailableError,
 )
 from importer.mapping import map_exercise, public_count
-from importer.persist import PersistOutcome, persist_exercise
+from importer.persist import PersistOutcome, is_lock_error, persist_exercise
 
 logger = logging.getLogger(__name__)
 
@@ -182,6 +182,13 @@ def main(argv: list[str] | None = None) -> int:
             outcome = PersistOutcome("failed", 0, 0, 0, "falha de rede")
         except CanonicalDataError as exc:
             outcome = PersistOutcome("failed", 0, 0, 0, str(exc))
+        except OperationalError as exc:
+            motive = (
+                "banco indisponível após retentativas"
+                if is_lock_error(exc)
+                else "banco indisponível"
+            )
+            outcome = PersistOutcome("failed", 0, 0, 0, motive)
         except SQLAlchemyError:
             outcome = PersistOutcome("failed", 0, 0, 0, "banco indisponível")
 
