@@ -76,6 +76,7 @@ def db_engine(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         f"sqlite:///{db_path}",
         connect_args={"check_same_thread": False},
     )
+    database.configure_sqlite_engine(test_engine)
     monkeypatch.setattr(database, "engine", test_engine)
     database.create_db_and_tables()
     try:
