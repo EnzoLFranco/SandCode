@@ -1,0 +1,41 @@
+{
+  "exercise": "expected-error",
+  "cases": [
+    {
+      "uuid": "ee-1",
+      "description": "primeiro caso válido",
+      "input": {"value": 1},
+      "expected": 1
+    },
+    {
+      "uuid": "ee-2",
+      "description": "erro esperado simples",
+      "input": {"value": -1},
+      "expected": {"error": "invalid input"}
+    },
+    {
+      "uuid": "ee-3",
+      "description": "segundo caso válido",
+      "input": {"value": 2},
+      "expected": 2
+    },
+    {
+      "uuid": "ee-4",
+      "description": "objeto com error e outra chave é válido",
+      "input": {"value": 3},
+      "expected": {"error": "none", "code": 200}
+    },
+    {
+      "uuid": "ee-5",
+      "description": "terceiro caso válido",
+      "input": {"value": 4},
+      "expected": 4
+    },
+    {
+      "uuid": "ee-6",
+      "description": "outro erro esperado",
+      "input": {"value": -2},
+      "expected": {"error": "invalid"}
+    }
+  ]
+}

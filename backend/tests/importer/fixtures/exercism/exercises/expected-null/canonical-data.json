@@ -1,0 +1,17 @@
+{
+  "exercise": "expected-null",
+  "cases": [
+    {
+      "uuid": "en-1",
+      "description": "retorna nulo",
+      "input": {"value": null},
+      "expected": null
+    },
+    {
+      "uuid": "en-2",
+      "description": "retorna valor",
+      "input": {"value": 1},
+      "expected": 1
+    }
+  ]
+}

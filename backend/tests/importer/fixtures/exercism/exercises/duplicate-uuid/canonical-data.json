@@ -1,0 +1,17 @@
+{
+  "exercise": "duplicate-uuid",
+  "cases": [
+    {
+      "uuid": "duplicado",
+      "description": "primeiro caso",
+      "input": {"value": 1},
+      "expected": 1
+    },
+    {
+      "uuid": "duplicado",
+      "description": "segundo caso com mesmo uuid",
+      "input": {"value": 2},
+      "expected": 2
+    }
+  ]
+}

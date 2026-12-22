@@ -1,0 +1,17 @@
+{
+  "exercise": "all-error",
+  "cases": [
+    {
+      "uuid": "ae-1",
+      "description": "primeiro erro esperado",
+      "input": {"value": -1},
+      "expected": {"error": "invalid"}
+    },
+    {
+      "uuid": "ae-2",
+      "description": "segundo erro esperado",
+      "input": {"value": -2},
+      "expected": {"error": "invalid"}
+    }
+  ]
+}

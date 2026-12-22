@@ -1,0 +1,4 @@
+{
+  "exercise": "malformed-json",
+  "cases": [
+    {"uuid": "mj-1", "description": "incompleto"

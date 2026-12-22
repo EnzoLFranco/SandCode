@@ -1,0 +1,17 @@
+{
+  "exercise": "missing-description",
+  "cases": [
+    {
+      "uuid": "md-1",
+      "description": "primeiro caso",
+      "input": {"value": 1},
+      "expected": 1
+    },
+    {
+      "uuid": "md-2",
+      "description": "segundo caso",
+      "input": {"value": 2},
+      "expected": 2
+    }
+  ]
+}

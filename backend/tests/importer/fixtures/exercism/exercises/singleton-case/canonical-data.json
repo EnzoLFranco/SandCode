@@ -1,0 +1,11 @@
+{
+  "exercise": "singleton-case",
+  "cases": [
+    {
+      "uuid": "sc-1",
+      "description": "único caso",
+      "input": {"value": 1},
+      "expected": 1
+    }
+  ]
+}

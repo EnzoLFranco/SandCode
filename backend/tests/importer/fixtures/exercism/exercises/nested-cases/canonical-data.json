@@ -1,0 +1,49 @@
+{
+  "exercise": "nested-cases",
+  "cases": [
+    {
+      "description": "grupo externo",
+      "cases": [
+        {
+          "description": "grupo intermediário",
+          "cases": [
+            {
+              "uuid": "nc-1",
+              "description": "primeiro caso",
+              "input": {"b": 2, "a": 1},
+              "expected": 1
+            },
+            {
+              "uuid": "nc-2",
+              "description": "segundo caso",
+              "input": {"b": 3, "a": 2},
+              "expected": 2
+            }
+          ]
+        },
+        {
+          "uuid": "nc-3",
+          "description": "caso direto",
+          "input": {"a": 3},
+          "expected": 3
+        }
+      ]
+    },
+    {
+      "cases": [
+        {
+          "uuid": "nc-4",
+          "description": "sem descrição no grupo",
+          "input": {"a": 4},
+          "expected": 4
+        }
+      ]
+    },
+    {
+      "uuid": "nc-5",
+      "description": "caso raiz",
+      "input": {"a": 5},
+      "expected": 5
+    }
+  ]
+}
