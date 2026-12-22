@@ -14,6 +14,7 @@ from importer.canonical import CanonicalDataError, parse_canonical_data
 from importer.fetch import (
     ExerciseNotFoundError,
     LocalSource,
+    RemoteSource,
     SourceUnavailableError,
 )
 from importer.mapping import map_exercise, public_count
@@ -27,12 +28,17 @@ def _build_parser() -> argparse.ArgumentParser:
         prog="import_exercism.py",
         description="Importa exercícios do Exercism para o banco do SandCode.",
     )
-    parser.add_argument(
+    selection = parser.add_mutually_exclusive_group(required=True)
+    selection.add_argument(
         "--exercise",
         action="append",
-        required=True,
         metavar="SLUG",
         help="Slug do exercício a importar (repetível).",
+    )
+    selection.add_argument(
+        "--all",
+        action="store_true",
+        help="Importa todos os exercícios disponíveis na fonte.",
     )
     parser.add_argument(
         "--source-dir",
@@ -115,12 +121,28 @@ def main(argv: list[str] | None = None) -> int:
     totals = _empty_totals()
 
     if args.source_dir is None:
-        logger.error("configuração inválida: motivo=falha de rede")
-        _log_summary(totals)
-        return 1
-    source_dir = Path(args.source_dir)
-    if not source_dir.is_dir():
-        logger.error("configuração inválida: motivo=source-dir inexistente")
+        source = RemoteSource()
+    else:
+        source_dir = Path(args.source_dir)
+        if not source_dir.is_dir():
+            logger.error("configuração inválida: motivo=source-dir inexistente")
+            _log_summary(totals)
+            return 1
+        source = LocalSource(source_dir)
+
+    try:
+        slugs = (
+            source.list_exercises()
+            if args.all
+            else list(dict.fromkeys(args.exercise or []))
+        )
+    except SourceUnavailableError:
+        motive = (
+            "source-dir inexistente"
+            if isinstance(source, LocalSource)
+            else "falha de rede"
+        )
+        logger.error("configuração inválida: motivo=%s", motive)
         _log_summary(totals)
         return 1
 
@@ -131,8 +153,7 @@ def main(argv: list[str] | None = None) -> int:
         _log_summary(totals)
         return 1
 
-    source = LocalSource(source_dir)
-    for slug in dict.fromkeys(args.exercise):
+    for slug in slugs:
         totals["exercicios"] += 1
         excluded = 0
         try:
@@ -150,9 +171,15 @@ def main(argv: list[str] | None = None) -> int:
                     map_exercise(parsed, files.description or "")
                 )
         except ExerciseNotFoundError:
-            outcome = PersistOutcome("failed", 0, 0, 0, "sem canonical-data.json")
+            outcome = PersistOutcome(
+                "skipped" if args.all else "failed",
+                0,
+                0,
+                0,
+                "sem canonical-data.json",
+            )
         except SourceUnavailableError:
-            outcome = PersistOutcome("failed", 0, 0, 0, "falha de fonte")
+            outcome = PersistOutcome("failed", 0, 0, 0, "falha de rede")
         except CanonicalDataError as exc:
             outcome = PersistOutcome("failed", 0, 0, 0, str(exc))
         except SQLAlchemyError:
